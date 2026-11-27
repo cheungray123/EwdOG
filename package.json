@@ -16,6 +16,7 @@
 	"bugs": "https://github.com/cheungray123/EwdOG/issues",
 	"scripts": {
 		"dev": "tsx watch dev/server.ts",
+		"build": "echo no build step: cloud-functions are bundled by the EdgeOne builder",
 		"typecheck": "tsc --noEmit",
 		"test": "vitest run",
 		"test:watch": "vitest"
