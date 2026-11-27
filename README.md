@@ -71,7 +71,7 @@ edgeone/
   handler.ts             整个平台适配层：EventContext → app.fetch，context.env 合并 process.env
   static/.gitkeep        outputDirectory 占位：故意为空，所有路径落到函数
 cloud-functions/
-  [[default]].ts         EdgeOne 平台要求的入口（re-export handler）
+  [default].ts           EdgeOne 平台要求的入口（re-export handler）；[default] 单段可选 = /:default?，能收到 /
 dev/
   server.ts              本地预览：npm run dev，fetch 桥 + 8787
 edgeone.json             externalNodeModules / maxDuration / outputDirectory
@@ -230,6 +230,8 @@ CI/CD 用 token：`edgeone makers deploy -n og-cards -t $EDGEONE_API_TOKEN`。�
 
 EdgeOne 的构建器会沿函数的 import 图做框架检测：图里任何文件出现 `import { Hono } from "hono"`（或 express/koa）加对应的 `new Hono()` 字面量，整个函数就被判成 Express 风格应用，改走 `export default` 的框架包装——而本项目是 fetch 风格的 `onRequest` 契约，运行时直接崩（实测："This function has crashed: stdin_default is not defined"）。路由表一共 8 条，手写 dispatch 比绕启发式干净，还省一个依赖：函数 bundle 从 163 KB 缩到 97 KB。`src/routes.ts` 里看不到任何框架 import 是**有意的**，别加回去。
 
+第二个怪癖：入口文件名决定路由。`[[default]]`（多段 catch-all → `/:default*`）的运行时匹配器**故意让空路径落 404**——多段 catch-all 永远收不到域名根路径 `/`，访问部署域名直接 404（实测确认）。所以入口用 `[default].ts`：`[x]` 编译成 `/:x?`，`/` 和全部单段路径都收得到；多段未知路径（本项目没有）落到平台静态层 404。
+
 ### 部署后验证
 
 ```powershell
@@ -246,7 +248,7 @@ curl "https://<deployment>/card.png?title=Smoke&site=og-cards" -H "Referer: http
 
 - `@resvg/resvg-js` 的 linux 预编译二进制在 EdgeOne 构建机与运行时的加载（`externalNodeModules` 是否把平台子包一并带上）
 - 运行容器里 `/tmp` 是否可写——字体子集要落盘复用，不可写时的失败形态未实测
-- `[[default]]` 是否匹配 `/` 与单段路径；`outputDirectory` 为空目录时，静态层 404 后是否回落到 Node 函数
+- `outputDirectory` 为空目录时，静态层 404 后是否回落到 Node 函数
 - 控制台配置的环境变量在 `context.env` 里的确切形态
 - 冷启动与预热后的实际 CPU/内存时长计量；国内访问延迟未实测
 
