@@ -13,6 +13,7 @@ const card: CardInput = {
 	eyebrow: 'product',
 	author: 'Alex Chen',
 	read: '8 min read',
+	url: 'og-cards.dev/blog/og-images',
 	theme: 'paper',
 };
 

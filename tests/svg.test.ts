@@ -10,6 +10,7 @@ const base: CardInput = {
 	eyebrow: null,
 	author: null,
 	read: null,
+	url: null,
 	theme: 'paper',
 };
 
@@ -21,6 +22,7 @@ const full: CardInput = {
 	eyebrow: 'TECHNOLOGY',
 	author: 'Alex Chen',
 	read: '8 min read',
+	url: 'https://og-cards.dev/blog/og-images',
 	theme: 'paper',
 };
 
@@ -42,62 +44,59 @@ describe('renderCard', () => {
 		expect(svg.endsWith('</svg>')).toBe(true);
 	});
 
-	it('stays flat: no gradients, filters, patterns or transparency', () => {
+	it('stays flat: no gradients, filters, patterns or rounded corners', () => {
 		const svg = renderCard(full);
 		expect(svg).not.toContain('Gradient');
 		expect(svg).not.toContain('<filter');
 		expect(svg).not.toContain('<pattern');
-		expect(svg).not.toContain('opacity');
 		expect(svg).not.toContain('rx=');
 	});
 
-	it('fills the right-hand panel edge to edge', () => {
+	it('draws the top band edge to edge', () => {
 		const svg = renderCard(base);
-		expect(svg).toContain('<rect x="700" y="0" width="500" height="630"');
-		expect(svg).toContain('fill="#1c1a17"');
-		expect(svg).toContain('<rect x="700" y="0" width="6" height="630" fill="#b23a1f"');
+		expect(svg).toContain(`<rect width="${CARD_WIDTH}" height="76" fill="#141414"`);
 	});
 
-	it('sets the brand name large inside the panel, vertically centred', () => {
-		const lines = texts(renderCard(full)).filter((tag) => tag.includes('font-size="42"'));
-		expect(lines.length).toBe(1);
-		expect(lines[0]).toContain('>og-cards</text>');
-		expect(yOf(lines[0] ?? '')).toBe(340);
-	});
-
-	it('wraps a long brand upward from its anchor line', () => {
-		const lines = texts(renderCard({ ...full, site: 'the long brand name of a studio' })).filter((tag) =>
-			tag.includes('font-size="42"'),
-		);
-		expect(lines.length).toBeGreaterThan(1);
-		expect(yOf(lines[lines.length - 1] ?? '')).toBe(340);
-		expect(yOf(lines[0] ?? '')).toBeLessThan(340);
-	});
-
-	it('omits the brand and the date when they are not given', () => {
-		const svg = renderCard({ ...full, site: null, date: null });
-		expect(count(svg, /font-size="42"/g)).toBe(0);
-		expect(svg).not.toContain('>2026-11-24</text>');
-	});
-
-	it('prints the date at the foot of the panel, aligned with the byline', () => {
-		const dateTag = texts(renderCard(full)).find((tag) => tag.includes('>2026-11-24</text>'));
-		expect(yOf(dateTag ?? '')).toBe(566);
-		expect(renderCard({ ...full, date: null })).not.toContain('>2026-11-24</text>');
-	});
-
-	it('prints the eyebrow with its accent mark, uppercase', () => {
+	it('prints the eyebrow on the band, uppercase, and drops it when absent', () => {
 		const svg = renderCard(full);
 		expect(svg).toContain('>TECHNOLOGY</text>');
-		expect(svg).toContain('letter-spacing="3.4"');
-		expect(svg).toContain('height="3" fill="#b23a1f"');
-		expect(renderCard(base)).not.toContain('letter-spacing="3.4"');
+		expect(svg).toContain('letter-spacing="3.6"');
+		const tag = texts(svg).find((candidate) => candidate.includes('>TECHNOLOGY</text>'));
+		expect(yOf(tag ?? '')).toBe(47);
+		expect(renderCard(base)).not.toContain('letter-spacing="3.6"');
 	});
 
-	it('joins author and reading time on one footer line', () => {
-		const joined = 'Alex Chen \u00b7 8 min read';
+	it('right-aligns the site title on the band and omits it when absent', () => {
+		const svg = renderCard(full);
+		const tag = texts(svg).find((candidate) => candidate.includes('>og-cards</text>'));
+		expect(tag).toContain('text-anchor="end"');
+		expect(tag).toContain(`x="${CARD_WIDTH - 88}"`);
+		expect(yOf(tag ?? '')).toBe(47);
+		expect(count(renderCard({ ...full, site: null }), /text-anchor="end"/g)).toBe(1); // url remains
+	});
+
+	it('right-aligns the link address without the protocol and omits it when absent', () => {
+		const svg = renderCard(full);
+		const tag = texts(svg).find((candidate) => candidate.includes('>og-cards.dev/blog/og-images</text>'));
+		expect(tag).toContain('text-anchor="end"');
+		expect(yOf(tag ?? '')).toBe(584);
+		expect(renderCard({ ...full, url: 'example.com/post' })).toContain('>example.com/post</text>');
+		expect(renderCard({ ...full, url: null })).not.toContain('og-cards.dev');
+	});
+
+	it('bleeds four concentric hairline arcs off the bottom-right corner', () => {
+		const svg = renderCard(base);
+		const arcs = svg.match(/<circle cx="1200" cy="630" r="\d+" fill="none" stroke="#141414" stroke-opacity="0.1"/g) ?? [];
+		expect(arcs.length).toBe(4);
+		expect(svg).toContain('r="150"');
+		expect(svg).toContain('r="390"');
+	});
+
+	it('joins author, reading time and date on one footer line', () => {
+		const joined = 'Alex Chen \u00b7 8 min read \u00b7 2026-11-24';
 		expect(texts(renderCard(full)).some((tag) => tag.includes(`>${joined}</text>`))).toBe(true);
-		expect(texts(renderCard({ ...full, read: null })).some((tag) => tag.includes('>Alex Chen</text>'))).toBe(true);
+		expect(texts(renderCard({ ...full, read: null, date: null })).some((tag) => tag.includes('>Alex Chen</text>'))).toBe(true);
+		expect(renderCard({ ...full, date: null })).not.toContain('>2026-11-24</text>');
 		expect(renderCard(base)).not.toContain('font-size="16"');
 	});
 
@@ -109,6 +108,12 @@ describe('renderCard', () => {
 		expect(svg).toContain('&quot;quoted&quot;');
 	});
 
+	it('escapes an eyebrow even after uppercasing it', () => {
+		const svg = renderCard({ ...base, eyebrow: 'a&b' });
+		expect(svg).toContain('>A&amp;B</text>');
+		expect(svg).not.toContain('&AMP;');
+	});
+
 	it('is deterministic for the same input', () => {
 		expect(renderCard(full)).toBe(renderCard(full));
 	});
@@ -116,43 +121,43 @@ describe('renderCard', () => {
 	it('inverts the palette for the ink theme', () => {
 		const paper = renderCard({ ...full, theme: 'paper' });
 		const ink = renderCard({ ...full, theme: 'ink' });
-		expect(paper).toContain('fill="#f7f4ee"');
-		expect(paper).toContain('fill="#1c1a17"');
-		expect(ink).toContain('fill="#121110"');
-		expect(ink).toContain('fill="#f2eee4"');
+		expect(paper).toContain('fill="#ffffff"');
+		expect(paper).toContain('fill="#141414"');
+		expect(ink).toContain('fill="#0a0a0a"');
+		expect(ink).toContain('fill="#fafafa"');
+		expect(ink).toContain('stroke="#fafafa"');
 	});
 
 	it('steps the title down the type scale before truncating', () => {
-		const tags = texts(renderCard({ ...base, title: 'Create beautiful OG images for free.' }));
+		const tags = texts(renderCard({ ...base, title: 'a '.repeat(60) }));
 		expect(tags.some((tag) => tag.includes('\u2026'))).toBe(false);
 		const size = smallestHeadlineSize(tags);
-		expect([58, 68, 78]).toContain(size);
-		expect(size).toBeLessThan(78); // too long for the top of the scale
+		expect([60, 70, 80]).toContain(size);
+		expect(size).toBeLessThan(80); // too long for the top of the scale
 	});
 
 	it('truncates only when even the smallest size overflows', () => {
 		const svg = renderCard({ ...base, title: 'lorem ipsum '.repeat(40) });
 		expect(svg).toContain('\u2026');
-		expect(count(svg, /font-size="58"/g)).toBe(3);
+		expect(count(svg, /font-size="60"/g)).toBe(3);
 	});
 
-	it('keeps the deck above the footer, or drops it', () => {
+	it('keeps the deck above the footer region and at most two lines', () => {
 		const svg = renderCard({ ...base, title: 'long headline '.repeat(20), description: 'deck '.repeat(20) });
-		const deck = texts(svg).filter((tag) => tag.includes('font-size="25"'));
-		for (const tag of deck) expect(yOf(tag)).toBeLessThanOrEqual(470);
+		const deck = texts(svg).filter((tag) => tag.includes('font-size="26"'));
+		expect(deck.length).toBeGreaterThan(0);
 		expect(deck.length).toBeLessThanOrEqual(2);
+		for (const tag of deck) expect(yOf(tag)).toBeLessThanOrEqual(500);
 	});
 
-	it('keeps every left-column line clear of the footer', () => {
+	it('keeps every headline and deck line clear of the footer rule', () => {
 		const svg = renderCard({ ...full, title: 'a '.repeat(200), description: 'b '.repeat(60) });
-		const bodies = texts(svg).filter((tag) => /font-size="(78|25)"/.test(tag) && !/y="(-?\d+)"[^>]*/.exec(tag)?.input?.includes('x="788"'));
+		const bodies = texts(svg).filter((tag) => /font-size="(80|26)"/.test(tag));
 		expect(bodies.length).toBeGreaterThan(0);
-		for (const tag of bodies) {
-			expect(yOf(tag)).toBeLessThan(566);
-		}
+		for (const tag of bodies) expect(yOf(tag)).toBeLessThanOrEqual(500);
 	});
 
-	it('centres the left block so short and long titles share a rhythm', () => {
+	it('centres the title block so short and long titles share a rhythm', () => {
 		const firstHeadline = (svg: string): number =>
 			yOf(texts(svg).find((tag) => tag.includes('x="88"') && tag.includes('font-weight="700"')) ?? '');
 		expect(firstHeadline(renderCard({ ...full, title: 'a '.repeat(200) }))).toBeLessThan(

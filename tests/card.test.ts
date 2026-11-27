@@ -20,6 +20,7 @@ describe('parseCardQuery', () => {
 				eyebrow: null,
 				author: null,
 				read: null,
+				url: null,
 				theme: 'paper',
 			},
 		});
@@ -58,6 +59,18 @@ describe('parseCardQuery', () => {
 		const result = parse('title=a&author=Alex%20Chen&read=8%20min%20read');
 		expect(result.ok && result.input).toMatchObject({ author: 'Alex Chen', read: '8 min read' });
 		expect(parse('title=a&by=Sam').ok && parse('title=a&by=Sam')).toMatchObject({ input: { author: 'Sam' } });
+	});
+
+	it('reads the link address and its link alias', () => {
+		const result = parse('title=a&url=https%3A%2F%2Fa.dev%2Fpost');
+		expect(result.ok && result.input).toMatchObject({ url: 'https://a.dev/post' });
+		expect(parse('title=a&link=a.dev%2Fpost').ok && parse('title=a&link=a.dev%2Fpost')).toMatchObject({
+			input: { url: 'a.dev/post' },
+		});
+	});
+
+	it('rejects an over-long link address', () => {
+		expect(parse(`title=a&url=${'a'.repeat(LIMITS.url + 1)}`)).toEqual({ ok: false, code: 'URL_TOO_LONG' });
 	});
 
 	it('accepts the allowed themes case-insensitively', () => {

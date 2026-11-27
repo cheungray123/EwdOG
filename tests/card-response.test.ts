@@ -5,7 +5,7 @@ import type { CardInput } from '../src/domain/card';
 
 const input: CardInput = { title: 'Hello', description: null, site: null, date: null, eyebrow: null,
 	author: null,
-	read: null, theme: 'paper' };
+	read: null, url: null, theme: 'paper' };
 
 describe('shortHash', () => {
 	it('is stable and 16 hex characters wide', () => {

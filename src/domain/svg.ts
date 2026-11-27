@@ -1,27 +1,20 @@
-import type { CardInput, Theme } from './card';
+import type { CardInput } from './card';
 import { THEMES } from './card';
 import { escapeXml, wrapText } from './text';
 
 export const CARD_WIDTH = 1200;
 export const CARD_HEIGHT = 630;
 
-/** Right-hand colour block: the one shape that survives a thumbnail. */
-const PANEL_X = 700;
-const PANEL_TEXT_X = PANEL_X + 88;
-const PANEL_TEXT_WIDTH = CARD_WIDTH - PANEL_TEXT_X - 56;
+const M = 88;
+const CONTENT_WIDTH = CARD_WIDTH - M * 2;
 
-const LEFT = 88;
-const CONTENT_RIGHT = PANEL_X - 40;
-const CONTENT_WIDTH = CONTENT_RIGHT - LEFT;
+/** Top band: the one shape that survives a thumbnail. */
+const BAND_HEIGHT = 76;
+const BAND_BASELINE = 47;
 
-const MARK_Y = 104;
-const MARK_WIDTH = 22;
-const MARK_HEIGHT = 3;
-const EYEBROW_BASELINE = 140;
-
-const HEADLINE_SIZES = [78, 68, 58] as const;
+const HEADLINE_SIZES = [80, 70, 60] as const;
 const HEADLINE_MAX_LINES = 3;
-const HEADLINE_FIRST = 258;
+const HEADLINE_FIRST = 300;
 
 interface Headline {
 	size: number;
@@ -37,27 +30,28 @@ function fitHeadline(title: string): Headline {
 	for (const size of HEADLINE_SIZES) {
 		const lines = wrapText(title, size, CONTENT_WIDTH, HEADLINE_MAX_LINES, true);
 		if (!lines.some((line) => line.endsWith('\u2026'))) {
-			return { size, line: Math.round(size * 1.18), lines };
+			return { size, line: Math.round(size * 1.16), lines };
 		}
 	}
 	const size = HEADLINE_SIZES[HEADLINE_SIZES.length - 1] as number;
-	return { size, line: Math.round(size * 1.18), lines: wrapText(title, size, CONTENT_WIDTH, HEADLINE_MAX_LINES, true) };
+	return { size, line: Math.round(size * 1.16), lines: wrapText(title, size, CONTENT_WIDTH, HEADLINE_MAX_LINES, true) };
 }
 
-const DESC_SIZE = 25;
-const DESC_LINE = 37;
+const DESC_SIZE = 26;
+const DESC_LINE = 38;
 const DESC_MAX_LINES = 2;
-const DESC_GAP = 40;
-const DESC_CEILING = 470;
+const DESC_GAP = 44;
 
-const FOOTER_BASELINE = 566;
+/** The title/deck group is optically centred inside this region and clamped. */
+const REGION_TOP = 200;
+const REGION_BOTTOM = 500;
 
-const SITE_SIZE = 42;
-const SITE_LINE = 52;
-const SITE_MAX_LINES = 3;
-const SITE_LAST_BASELINE = 340;
-/** Accent stripe that marks the panel's inner edge. */
-const STRIPE_WIDTH = 6;
+const RULE_Y = 540;
+const FOOTER_BASELINE = 584;
+
+/** Background arcs bleed off the bottom-right corner, behind everything. */
+const ARC_RADII = [150, 230, 310, 390] as const;
+const ARC_OPACITY = '0.1';
 
 const GROTESK = "'Helvetica Neue',Inter,Arial,'PingFang SC','Microsoft YaHei',system-ui,sans-serif";
 const MONO = "ui-monospace,'SFMono-Regular',Consolas,'Liberation Mono',monospace";
@@ -80,45 +74,25 @@ function stacksOf(options: CardFontOptions): FontStacks {
 }
 
 function upper(value: string): string {
-	return escapeXml(Array.from(value).join('')).toUpperCase();
+	return escapeXml(Array.from(value).join('').toUpperCase());
 }
 
-function panel(theme: Theme, input: CardInput, fonts: FontStacks): string[] {
-	const parts = [
-		`<rect x="${PANEL_X}" y="0" width="${CARD_WIDTH - PANEL_X}" height="${CARD_HEIGHT}" fill="${theme.panel}"/>`,
-		`<rect x="${PANEL_X}" y="0" width="${STRIPE_WIDTH}" height="${CARD_HEIGHT}" fill="${theme.accent}"/>`,
-		// Mirrors the mark above the eyebrow so both columns start on one line.
-		`<rect x="${PANEL_TEXT_X}" y="${MARK_Y}" width="${MARK_WIDTH}" height="${MARK_HEIGHT}" fill="${theme.accent}"/>`,
-	];
-
-	if (input.site !== null) {
-		const lines = wrapText(input.site, SITE_SIZE, PANEL_TEXT_WIDTH, SITE_MAX_LINES, false);
-		const first = SITE_LAST_BASELINE - (lines.length - 1) * SITE_LINE;
-		lines.forEach((line, index) => {
-			parts.push(
-				`<text x="${PANEL_TEXT_X}" y="${first + index * SITE_LINE}" font-family="${fonts.grotesk}" font-size="${SITE_SIZE}" font-weight="700" letter-spacing="-1" fill="${theme.onPanel}">${escapeXml(line)}</text>`,
-			);
-		});
-	}
-
-	if (input.date !== null) {
-		parts.push(
-			`<text x="${PANEL_TEXT_X}" y="${FOOTER_BASELINE}" font-family="${fonts.mono}" font-size="15" letter-spacing="1.2" fill="${theme.onPanelMuted}">${escapeXml(input.date)}</text>`,
-		);
-	}
-
-	return parts;
+/** Links print without the protocol: `https://a.dev/b` → `a.dev/b`. */
+function displayUrl(url: string): string {
+	return url.replace(/^https?:\/\//i, '');
 }
 
-function footnote(input: CardInput): string | null {
-	const bits = [input.author, input.read].filter((value): value is string => value !== null);
-	return bits.length === 0 ? null : bits.join(' · ');
+function footLine(input: CardInput): string | null {
+	const bits = [input.author, input.read, input.date].filter((value): value is string => value !== null);
+	return bits.length === 0 ? null : bits.join(' \u00b7 ');
 }
 
 /**
- * Two columns: type on the left, a solid brand block on the right. The left
- * block is optically centred between the top edge and the footer so a one-line
- * title does not leave a hole; it is clamped so it can never reach either end.
+ * Banner layout in three horizontal zones, strictly colourless: a solid band
+ * on top (eyebrow, site title), a big left-aligned headline with an optional
+ * deck in the middle, and a hairline footer (byline · date on the left, the
+ * link address on the right). Concentric hairline arcs bleed off the
+ * bottom-right corner behind everything.
  *
  * Everything is a flat primitive — no gradient, no shadow, no rounded pill.
  */
@@ -129,59 +103,67 @@ export function renderCard(input: CardInput, options: CardFontOptions = {}): str
 	const deck =
 		input.description === null ? [] : wrapText(input.description, DESC_SIZE, CONTENT_WIDTH, DESC_MAX_LINES, true);
 
-	const headlineLast = HEADLINE_FIRST + (headline.lines.length - 1) * headline.line;
-	const deckFirst = headlineLast + DESC_GAP;
-
-	// The footer is fixed, so the deck shrinks until it clears it.
-	while (deck.length > 0 && deckFirst + (deck.length - 1) * DESC_LINE > DESC_CEILING) deck.pop();
-
-	const groupTop = input.eyebrow === null ? HEADLINE_FIRST - headline.size * 0.74 : EYEBROW_BASELINE - 20;
+	const headLast = HEADLINE_FIRST + (headline.lines.length - 1) * headline.line;
+	const deckFirst = headLast + DESC_GAP;
+	const groupTop = input.eyebrow === null ? HEADLINE_FIRST - headline.size * 0.72 : 208;
 	const groupBottom =
-		deck.length > 0
-			? deckFirst + (deck.length - 1) * DESC_LINE + DESC_SIZE * 0.24
-			: headlineLast + headline.size * 0.24;
-	const REGION_TOP = 150;
-	const REGION_BOTTOM = DESC_CEILING;
-	const centred = (REGION_TOP + REGION_BOTTOM) / 2 - (groupTop + groupBottom) / 2;
-	const offset = Math.round(Math.min(REGION_BOTTOM - groupBottom, Math.max(REGION_TOP - groupTop, centred)));
+		deck.length > 0 ? deckFirst + (deck.length - 1) * DESC_LINE : headLast;
+	const offset = Math.round(
+		Math.min(
+			REGION_BOTTOM - groupBottom,
+			Math.max(REGION_TOP - groupTop, (REGION_TOP + REGION_BOTTOM) / 2 - (groupTop + groupBottom) / 2),
+		),
+	);
 
-	const eyebrowY = EYEBROW_BASELINE + offset;
-	const headlineTop = HEADLINE_FIRST + offset;
-	const deckTop = headlineLast + DESC_GAP + offset;
-
-	const parts = [
+	const b = [
 		`<svg xmlns="http://www.w3.org/2000/svg" width="${CARD_WIDTH}" height="${CARD_HEIGHT}" viewBox="0 0 ${CARD_WIDTH} ${CARD_HEIGHT}" role="img">`,
 		`<title>${escapeXml(input.title)}</title>`,
 		`<rect width="${CARD_WIDTH}" height="${CARD_HEIGHT}" fill="${theme.bg}"/>`,
-		...panel(theme, input, fonts),
 	];
 
+	for (const radius of ARC_RADII) {
+		b.push(
+			`<circle cx="${CARD_WIDTH}" cy="${CARD_HEIGHT}" r="${radius}" fill="none" stroke="${theme.text}" stroke-opacity="${ARC_OPACITY}" stroke-width="1"/>`,
+		);
+	}
+
+	b.push(`<rect width="${CARD_WIDTH}" height="${BAND_HEIGHT}" fill="${theme.band}"/>`);
 	if (input.eyebrow !== null) {
-		parts.push(
-			`<rect x="${LEFT}" y="${eyebrowY - MARK_Y + 16}" width="${MARK_WIDTH}" height="${MARK_HEIGHT}" fill="${theme.accent}"/>`,
-			`<text x="${LEFT}" y="${eyebrowY}" font-family="${fonts.grotesk}" font-size="15" font-weight="700" letter-spacing="3.4" fill="${theme.accent}">${upper(input.eyebrow)}</text>`,
+		b.push(
+			`<text x="${M}" y="${BAND_BASELINE}" font-family="${fonts.grotesk}" font-size="17" font-weight="700" letter-spacing="3.6" fill="${theme.onBand}">${upper(input.eyebrow)}</text>`,
+		);
+	}
+	if (input.site !== null) {
+		b.push(
+			`<text x="${CARD_WIDTH - M}" y="${BAND_BASELINE}" text-anchor="end" font-family="${fonts.grotesk}" font-size="17" font-weight="700" fill="${theme.onBandMuted}">${escapeXml(input.site)}</text>`,
 		);
 	}
 
 	headline.lines.forEach((line, index) => {
-		parts.push(
-			`<text x="${LEFT}" y="${headlineTop + index * headline.line}" font-family="${fonts.grotesk}" font-size="${headline.size}" font-weight="700" letter-spacing="-2" fill="${theme.text}">${escapeXml(line)}</text>`,
+		b.push(
+			`<text x="${M}" y="${HEADLINE_FIRST + offset + index * headline.line}" font-family="${fonts.grotesk}" font-size="${headline.size}" font-weight="700" letter-spacing="-2" fill="${theme.text}">${escapeXml(line)}</text>`,
 		);
 	});
 
 	deck.forEach((line, index) => {
-		parts.push(
-			`<text x="${LEFT}" y="${deckTop + index * DESC_LINE}" font-family="${fonts.grotesk}" font-size="${DESC_SIZE}" fill="${theme.muted}">${escapeXml(line)}</text>`,
+		b.push(
+			`<text x="${M}" y="${deckFirst + offset + index * DESC_LINE}" font-family="${fonts.grotesk}" font-size="${DESC_SIZE}" fill="${theme.muted}">${escapeXml(line)}</text>`,
 		);
 	});
 
-	const note = footnote(input);
+	b.push(`<rect x="${M}" y="${RULE_Y}" width="${CONTENT_WIDTH}" height="1" fill="${theme.rule}"/>`);
+	const note = footLine(input);
 	if (note !== null) {
-		parts.push(
-			`<text x="${LEFT}" y="${FOOTER_BASELINE}" font-family="${fonts.mono}" font-size="16" letter-spacing="0.6" fill="${theme.muted}">${escapeXml(note)}</text>`,
+		b.push(
+			`<text x="${M}" y="${FOOTER_BASELINE}" font-family="${fonts.mono}" font-size="16" letter-spacing="0.6" fill="${theme.muted}">${escapeXml(note)}</text>`,
+		);
+	}
+	if (input.url !== null) {
+		b.push(
+			`<text x="${CARD_WIDTH - M}" y="${FOOTER_BASELINE}" text-anchor="end" font-family="${fonts.mono}" font-size="16" letter-spacing="0.6" fill="${theme.muted}">${escapeXml(displayUrl(input.url))}</text>`,
 		);
 	}
 
-	parts.push('</svg>');
-	return `<?xml version="1.0" encoding="UTF-8"?>${parts.join('')}`;
+	b.push('</svg>');
+	return `<?xml version="1.0" encoding="UTF-8"?>${b.join('')}`;
 }
