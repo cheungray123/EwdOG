@@ -46,7 +46,7 @@ PNG **不是重新排版**：版式是纯函数（`renderCard`），先把内容
 
 ```
 src/                     应用核心（无平台 API）
-  routes.ts              Hono 路由：/card.png 主力、ETag、缓存头、错误映射
+  routes.ts              路由：手写 dispatch（无框架），/card.png 主力、ETag、缓存头、错误映射
   png.ts                 SVG → PNG（resvg + /tmp 字体子集）
   fonts.ts               按卡片字符向 Google Fonts 取 TTF 子集 + 进程内缓存
   fonts/latin.ts         9 KB Latin 兜底字体（base64 内嵌，不依赖文件系统）
@@ -225,6 +225,10 @@ edgeone makers deploy            # 自动构建并部署生产环境；-e previe
 ```
 
 CI/CD 用 token：`edgeone makers deploy -n og-cards -t $EDGEONE_API_TOKEN`。老命令族 `edgeone pages <command>` 过渡期仍可用（子命令等价），推荐 `edgeone makers <command>`。
+
+### 平台怪癖：路由为什么手写
+
+EdgeOne 的构建器会沿函数的 import 图做框架检测：图里任何文件出现 `import { Hono } from "hono"`（或 express/koa）加对应的 `new Hono()` 字面量，整个函数就被判成 Express 风格应用，改走 `export default` 的框架包装——而本项目是 fetch 风格的 `onRequest` 契约，运行时直接崩（实测："This function has crashed: stdin_default is not defined"）。路由表一共 8 条，手写 dispatch 比绕启发式干净，还省一个依赖：函数 bundle 从 163 KB 缩到 97 KB。`src/routes.ts` 里看不到任何框架 import 是**有意的**，别加回去。
 
 ### 部署后验证
 

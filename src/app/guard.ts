@@ -2,7 +2,7 @@ import { AppError } from './errors';
 import { checkHotlink } from '../domain/hotlink';
 import type { Settings } from '../env';
 
-/** Minimal slice of Hono's context that the guard needs. */
+/** Minimal slice of a request that the guard needs (plain fetch Request works). */
 export interface GuardRequest {
 	header(name: string): string | undefined;
 	url: string;
