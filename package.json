@@ -1,0 +1,33 @@
+{
+	"name": "og-cards",
+	"version": "1.0.0",
+	"private": true,
+	"type": "module",
+	"description": "Open Graph card service: deterministic SVG and PNG cards on EdgeOne Pages Node Functions, plus an og:* metadata extractor.",
+	"author": {
+		"name": "cheung ray",
+		"url": "https://github.com/cheungray123"
+	},
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/cheungray123/EwdOG.git"
+	},
+	"homepage": "https://github.com/cheungray123/EwdOG#readme",
+	"bugs": "https://github.com/cheungray123/EwdOG/issues",
+	"scripts": {
+		"dev": "tsx watch dev/server.ts",
+		"typecheck": "tsc --noEmit",
+		"test": "vitest run",
+		"test:watch": "vitest"
+	},
+	"dependencies": {
+		"@resvg/resvg-js": "^2.6.2",
+		"hono": "^4.6.0"
+	},
+	"devDependencies": {
+		"@types/node": "^22.10.0",
+		"tsx": "^4.19.0",
+		"typescript": "^5.6.0",
+		"vitest": "^2.1.0"
+	}
+}

@@ -1,0 +1,78 @@
+﻿export type ErrorCode =
+	| 'TITLE_REQUIRED'
+	| 'TITLE_TOO_LONG'
+	| 'DESCRIPTION_TOO_LONG'
+	| 'SITE_TOO_LONG'
+	| 'DATE_TOO_LONG'
+	| 'EYEBROW_TOO_LONG'
+	| 'AUTHOR_TOO_LONG'
+	| 'READ_TOO_LONG'
+	| 'THEME_UNKNOWN'
+	| 'URL_INVALID'
+	| 'URL_TOO_LONG'
+	| 'SCHEME_UNSUPPORTED'
+	| 'CREDENTIALS_IN_URL'
+	| 'HOST_BLOCKED'
+	| 'PORT_BLOCKED'
+	| 'UPSTREAM_TIMEOUT'
+	| 'UPSTREAM_UNREACHABLE'
+	| 'UPSTREAM_STATUS'
+	| 'UPSTREAM_NOT_HTML'
+	| 'UPSTREAM_TOO_LARGE'
+	| 'UPSTREAM_REDIRECT_INVALID'
+	| 'UPSTREAM_TOO_MANY_REDIRECTS'
+	| 'REFERER_REQUIRED'
+	| 'REFERER_INVALID'
+	| 'HOST_NOT_ALLOWED'
+	| 'NOT_FOUND'
+	| 'INTERNAL';
+
+const STATUS_OF: Record<ErrorCode, number> = {
+	TITLE_REQUIRED: 400,
+	TITLE_TOO_LONG: 400,
+	DESCRIPTION_TOO_LONG: 400,
+	SITE_TOO_LONG: 400,
+	DATE_TOO_LONG: 400,
+	EYEBROW_TOO_LONG: 400,
+	AUTHOR_TOO_LONG: 400,
+	READ_TOO_LONG: 400,
+	THEME_UNKNOWN: 400,
+	URL_INVALID: 400,
+	URL_TOO_LONG: 400,
+	SCHEME_UNSUPPORTED: 400,
+	CREDENTIALS_IN_URL: 400,
+	HOST_BLOCKED: 403,
+	PORT_BLOCKED: 403,
+	UPSTREAM_TIMEOUT: 504,
+	UPSTREAM_UNREACHABLE: 502,
+	UPSTREAM_STATUS: 502,
+	UPSTREAM_NOT_HTML: 415,
+	UPSTREAM_TOO_LARGE: 413,
+	UPSTREAM_REDIRECT_INVALID: 502,
+	UPSTREAM_TOO_MANY_REDIRECTS: 508,
+	REFERER_REQUIRED: 403,
+	REFERER_INVALID: 403,
+	HOST_NOT_ALLOWED: 403,
+	NOT_FOUND: 404,
+	INTERNAL: 500,
+};
+
+export class AppError extends Error {
+	readonly code: ErrorCode;
+	readonly status: number;
+
+	constructor(code: ErrorCode) {
+		super(code);
+		this.name = 'AppError';
+		this.code = code;
+		this.status = STATUS_OF[code];
+	}
+}
+
+export function codeOf(error: unknown): ErrorCode {
+	return error instanceof AppError ? error.code : 'INTERNAL';
+}
+
+export function statusOf(error: unknown): number {
+	return error instanceof AppError ? error.status : 500;
+}

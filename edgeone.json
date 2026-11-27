@@ -1,0 +1,10 @@
+{
+	"installCommand": "npm install",
+	"outputDirectory": "edgeone/static",
+	"cloudFunctions": {
+		"nodejs": {
+			"externalNodeModules": ["@resvg/resvg-js"],
+			"maxDuration": 30
+		}
+	}
+}
